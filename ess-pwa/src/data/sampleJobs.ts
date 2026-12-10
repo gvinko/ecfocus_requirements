@@ -14,13 +14,14 @@ export interface PreloadedJob {
   };
 }
 
+// Fictional demo job only. Never put real customer details in this file: the repo is public.
 export const SAMPLE_JOBS: PreloadedJob[] = [
   {
-    simproJobId: 'SIM-10482',
-    customerName: 'Andrew Gowens',
-    email: 'andrew@gowansprint.com',
-    phone: '0416069338',
-    address: '65a Beaconsfield Road, Moss Vale, NSW 2577',
+    simproJobId: 'DEMO-0001',
+    customerName: 'Sample Customer',
+    email: 'customer@example.com',
+    phone: '0400000000',
+    address: '1 Example Street, Sampletown, NSW 2000',
     jobType: 'replacement',
     needsReclaim: true,
     activityCode: 'HEER-HVAC 1-D16',
