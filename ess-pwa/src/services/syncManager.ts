@@ -1,4 +1,5 @@
 import { getPendingSyncJobs, getPhotosForJob, updateJob } from '../db/db';
+import { getTeamCode } from '../lib/teamCode';
 import type { JobRecord, PhotoRecord } from '../types';
 
 interface SyncPhotoPayload {
@@ -37,10 +38,13 @@ async function syncOneJob(job: JobRecord): Promise<void> {
   try {
     const res = await fetch('/api/sync-job', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Team-Code': getTeamCode() },
       body: JSON.stringify(payload)
     });
 
+    if (res.status === 401) {
+      throw new Error('Team access code rejected. Tap Lock, then unlock with the current code and sync again.');
+    }
     if (!res.ok) {
       const text = await res.text().catch(() => res.statusText);
       throw new Error(`Sync failed (${res.status}): ${text}`);

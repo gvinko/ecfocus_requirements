@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { JobSearchBar } from './components/JobSearchBar';
 import { SAMPLE_JOBS, PreloadedJob } from './data/sampleJobs';
 import { getPhotoRequirements } from './data/photoRequirements';
+import { getTeamCode, setTeamCode, clearTeamCode, verifyTeamCode } from './lib/teamCode';
 
-const TEAM_PIN = '2577'; // Team unlock PIN
 const OFFICE_EMAIL = 'office@echoairconditioning.com.au'; // Target office email
 
 interface CapturedPhoto {
@@ -14,12 +14,13 @@ interface CapturedPhoto {
 }
 
 export default function App() {
-  // 1. PIN Gate State
+  // 1. Team code gate state. The code is checked by the server (TEAM_ACCESS_CODE), not stored in this bundle.
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem('echo_auth') === 'true';
+    return localStorage.getItem('echo_auth') === 'true' && getTeamCode() !== '';
   });
   const [enteredPin, setEnteredPin] = useState('');
   const [pinError, setPinError] = useState(false);
+  const [checkingPin, setCheckingPin] = useState(false);
 
   // 2. Job & Form State
   const [jobs, setJobs] = useState<PreloadedJob[]>(() => {
@@ -46,21 +47,29 @@ export default function App() {
     localStorage.setItem('echo_jobs', JSON.stringify(jobs));
   }, [jobs]);
 
-  // Handle PIN authentication
-  const handlePinSubmit = (e: React.FormEvent) => {
+  // Handle team code unlock. Online: the server checks the code. Offline: the device unlocks
+  // and the server checks the code on the next sync instead.
+  const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (enteredPin === TEAM_PIN) {
-      localStorage.setItem('echo_auth', 'true');
-      setIsAuthenticated(true);
-      setPinError(false);
-    } else {
+    const code = enteredPin.trim();
+    if (!code || checkingPin) return;
+    setCheckingPin(true);
+    const result = await verifyTeamCode(code);
+    setCheckingPin(false);
+    if (result === 'bad') {
       setPinError(true);
       setEnteredPin('');
+      return;
     }
+    setTeamCode(code);
+    localStorage.setItem('echo_auth', 'true');
+    setIsAuthenticated(true);
+    setPinError(false);
   };
 
   const handleLogout = () => {
     localStorage.removeItem('echo_auth');
+    clearTeamCode();
     setIsAuthenticated(false);
     setEnteredPin('');
   };
@@ -188,7 +197,7 @@ Sent from Echo Air Conditioning Compliance PWA.`
     window.location.href = `mailto:${OFFICE_EMAIL}?subject=${subject}&body=${body}`;
   };
 
-  // SCREEN A: PIN Lock Screen
+  // SCREEN A: Team code lock screen
   if (!isAuthenticated) {
     return (
       <div style={{ maxWidth: '380px', margin: '5rem auto', padding: '2rem 1.5rem', fontFamily: 'system-ui, sans-serif', textAlign: 'center', backgroundColor: '#fff', borderRadius: '12px', boxShadow: '0 4px 16px rgba(0,0,0,0.1)' }}>
@@ -196,23 +205,24 @@ Sent from Echo Air Conditioning Compliance PWA.`
           Echo Air Conditioning
         </h2>
         <p style={{ fontSize: '0.875rem', color: '#6b7280', margin: '0 0 1.5rem' }}>
-          Enter technician team PIN to unlock
+          Enter the technician team access code to unlock
         </p>
 
         <form onSubmit={handlePinSubmit}>
           <input
             type="password"
-            maxLength={6}
+            maxLength={64}
+            autoComplete="current-password"
             value={enteredPin}
             onChange={(e) => setEnteredPin(e.target.value)}
-            placeholder="Enter PIN"
+            placeholder="Team access code"
             autoFocus
             style={{
               width: '100%',
               padding: '0.85rem',
-              fontSize: '1.5rem',
+              fontSize: '1.1rem',
               textAlign: 'center',
-              letterSpacing: '0.35rem',
+              letterSpacing: '0.1rem',
               borderRadius: '8px',
               border: pinError ? '2px solid #ef4444' : '2px solid #d1d5db',
               outline: 'none',
@@ -222,11 +232,12 @@ Sent from Echo Air Conditioning Compliance PWA.`
           />
           {pinError && (
             <div style={{ color: '#ef4444', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.75rem' }}>
-              Incorrect PIN. Please try again.
+              Incorrect code. Please try again.
             </div>
           )}
           <button
             type="submit"
+            disabled={checkingPin}
             style={{
               width: '100%',
               padding: '0.85rem',
@@ -236,10 +247,11 @@ Sent from Echo Air Conditioning Compliance PWA.`
               borderRadius: '8px',
               fontSize: '1rem',
               fontWeight: 700,
-              cursor: 'pointer'
+              cursor: checkingPin ? 'wait' : 'pointer',
+              opacity: checkingPin ? 0.7 : 1
             }}
           >
-            Unlock Portal
+            {checkingPin ? 'Checking…' : 'Unlock Portal'}
           </button>
         </form>
       </div>

@@ -1,6 +1,12 @@
 # Copy this file to `.dev.vars` (gitignored) for local `wrangler pages dev` testing.
 # Never commit real values.
 
+# --- Team access code (required) ---
+# Every /api request must send this in the X-Team-Code header; the unlock screen asks for it.
+# Use a long random value (12+ characters), e.g. `openssl rand -base64 12`.
+# In production set it in Cloudflare: Pages project -> Settings -> Variables and Secrets (type: Secret).
+TEAM_ACCESS_CODE=replace-with-long-random-code
+
 # --- Required for current test mode (email-only, no Simpro sync) ---
 RESEND_API_KEY=re_replace_with_real_key
 COMPLIANCE_NOTIFICATION_EMAIL=compliance@yourdomain.com

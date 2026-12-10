@@ -11,7 +11,11 @@
  * reintroduce the SIMPRO_* env vars and the attach/invoice/payment calls
  * alongside this email step (both can run in the same handler).
  *
+ * Requests must carry the team access code in the X-Team-Code header
+ * (checked against TEAM_ACCESS_CODE).
+ *
  * Env vars required (see .dev.vars.example):
+ *   TEAM_ACCESS_CODE
  *   RESEND_API_KEY
  *   COMPLIANCE_NOTIFICATION_EMAIL
  *   FROM_EMAIL
@@ -19,9 +23,13 @@
 
 import { sendComplianceEmail, type Env, type SyncPayload } from './lib/sendComplianceEmail';
 import { buildCompliancePdfBase64 } from './lib/generateCompliancePdf';
+import { requireTeamCode, type TeamAuthEnv } from './lib/teamAuth';
 
-export const onRequestPost: PagesFunction<Env> = async (context) => {
+export const onRequestPost: PagesFunction<Env & TeamAuthEnv> = async (context) => {
   const { request, env } = context;
+
+  const denied = await requireTeamCode(request, env);
+  if (denied) return denied;
 
   let payload: SyncPayload;
   try {
